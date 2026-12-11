@@ -2,150 +2,86 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>Musicians Group Chat</title>
 <script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdn.pubnub.com/sdk/javascript/pubnub.7.2.0.min.js"></script>
 <style>
-body{font-family:system-ui,-apple-system,sans-serif;background:#0f0f12}
+html,body{height:100dvh;margin:0;background:#0f0f12;overscroll-behavior:none}
+body{display:flex;flex-direction:column;font-family:system-ui,sans-serif}
+#messages{flex:1;overflow-y:auto;scroll-behavior:smooth}
 .msg-in{animation:pop .2s ease}
 @keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
-::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:#333;border-radius:10px}
-#messages{scroll-behavior:smooth; padding-bottom:10px}
-#chatWrap{height:100dvh; display:flex; flex-direction:column}
-.input-bar{position:sticky; bottom:0; background:#17171c}
 </style>
 </head>
-<body class="text-white min-h-screen flex flex-col">
+<body class="text-white">
 
-<!-- HEADER - LOGIN TOP RIGHT -->
-<header class="sticky top-0 z-20 bg-[#17171c] border-b border-white/10 px-4 py-3 flex items-center justify-between">
-  <div class="flex items-center gap-2">
-    <div class="w-9 h-9 bg-purple-600 rounded-full flex items-center justify-center text-xl">🎸</div>
-    <div>
-      <p class="font-bold leading-none">Musicians Chat</p>
-      <p class="text-[11px] text-green-400 mt-1">● <span id="onlineCount">1</span> online • Live</p>
-    </div>
-  </div>
-  <div class="flex items-center gap-2">
-    <span id="headerName" class="text-xs bg-white/10 px-2.5 py-1.5 rounded-full hidden"></span>
-    <button id="loginBtn" onclick="openLogin()" class="text-xs bg-purple-600 px-4 py-2 rounded-full font-bold">Login</button>
-    <button id="logoutBtn" onclick="logout()" class="text-xs bg-white/10 px-3 py-2 rounded-full hidden">Logout</button>
-  </div>
+<header class="shrink-0 bg-[#17171c] border-b border-white/10 px-4 py-3 flex items-center justify-between">
+  <div class="flex items-center gap-2"><div class="w-9 h-9 bg-purple-600 rounded-full flex items-center justify-center text-xl">🎸</div><div><p class="font-bold leading-none">Musicians Chat</p><p class="text-[11px] text-green-400 mt-1">● Live • Open Chat</p></div></div>
+  <div class="flex gap-2 items-center"><span id="headerName" class="text-xs bg-white/10 px-2.5 py-1.5 rounded-full hidden"></span><button id="loginBtn" onclick="openLogin()" class="text-xs bg-purple-600 px-4 py-2 rounded-full font-bold">Login</button><button id="logoutBtn" onclick="logout()" class="text-xs bg-white/10 px-3 py-2 rounded-full hidden">Logout</button></div>
 </header>
 
-<!-- LOGIN MODAL -->
-<div id="loginModal" class="hidden fixed inset-0 z-30 bg-black/70 flex items-center justify-center px-6">
-  <div class="w-full max-w-xs bg-[#1c1c22] p-5 rounded-2xl border border-white/10 text-center">
-    <div class="text-4xl">🎶</div>
-    <h2 class="font-bold text-lg mt-2">Join as Musician</h2>
-    <p class="text-xs text-zinc-400 mt-1">Nickname lang, pasok ka na.</p>
-    <input id="nicknameInput" placeholder="Ex: DrumWell" class="w-full mt-4 bg-black/40 border border-white/10 rounded-xl px-4 py-3 outline-none focus:border-purple-500" maxlength="20">
-    <button onclick="joinChat()" class="w-full mt-3 bg-purple-600 py-3 rounded-xl font-bold">Join Chat →</button>
-    <button onclick="closeLogin()" class="w-full mt-2 text-xs text-zinc-400 py-2">Bumalik sa Chat (Guest)</button>
-  </div>
-</div>
+<div id="loginModal" class="hidden fixed inset-0 z-30 bg-black/70 flex items-center justify-center px-6"><div class="w-full max-w-xs bg-[#1c1c22] p-5 rounded-2xl border border-white/10 text-center"><div class="text-4xl">🎶</div><h2 class="font-bold text-lg mt-2">Join as Musician</h2><input id="nicknameInput" placeholder="Ex: DrumWell" class="w-full mt-4 bg-black/40 border border-white/10 rounded-xl px-4 py-3 outline-none focus:border-purple-500" maxlength="20"><button onclick="joinChat()" class="w-full mt-3 bg-purple-600 py-3 rounded-xl font-bold">Join Chat →</button><button onclick="closeLogin()" class="w-full mt-2 text-xs text-zinc-400 py-2">Bumalik sa Chat (Guest)</button></div></div>
 
-<!-- CHAT - LAGING KITA AGAD -->
-<div class="flex-1 flex flex-col max-w-[600px] w-full mx-auto">
-  <div class="px-4 py-2 text-center">
-    <span class="text-[11px] bg-white/10 px-3 py-1 rounded-full text-zinc-300">👋 Welcome sa Musicians Chat! Mag-hello ka na!</span>
-  </div>
-  <div id="messages" class="flex-1 overflow-y-auto px-4 py-2 space-y-3 pb-4 min-h-[50vh]"></div>
+<div id="messages" class="px-4 py-2 space-y-3"></div>
 
-  <!-- INPUT - LAGING KITA -->
-  <div class="sticky bottom-0 bg-[#17171c] border-t border-white/10 p-3">
-    <div id="guestNote" class="hidden text-center text-[11px] text-yellow-300 bg-yellow-500/10 py-2 rounded-lg mb-2">👀 Naka-Guest ka. Pindutin mo <b>Login</b> sa taas para makapag-chat.</div>
-    <div class="flex gap-2">
-      <input id="msgInput" placeholder="Type message..." class="flex-1 bg-black/40 border border-white/10 rounded-full px-4 py-3 outline-none focus:border-purple-500 text-sm" onkeydown="if(event.key==='Enter') sendMsg()">
-      <button onclick="sendMsg()" class="bg-purple-600 w-11 h-11 rounded-full shrink-0 text-lg">➤</button>
-    </div>
-    <div class="flex gap-2 mt-2 justify-center flex-wrap">
-      <button onclick="quick('🔥 Nice!')" class="text-xs bg-white/10 px-3 py-1 rounded-full">🔥 Nice!</button>
-      <button onclick="quick('🎸 Sino may gig?')" class="text-xs bg-white/10 px-3 py-1 rounded-full">🎸 Sino may gig?</button>
-      <button onclick="quick('🥁 Drum check!')" class="text-xs bg-white/10 px-3 py-1 rounded-full">🥁 Drum check!</button>
-      <button onclick="quick('🎤 Tara jamming!')" class="text-xs bg-white/10 px-3 py-1 rounded-full">🎤 Tara jamming!</button>
-    </div>
-  </div>
+<div id="inputBar" class="shrink-0 bg-[#17171c] border-t border-white/10 p-3">
+  <div id="guestNote" class="hidden text-center text-[11px] text-yellow-300 bg-yellow-500/10 py-2 rounded-lg mb-2">👀 Naka-Guest ka. Pindutin mo <b>Login</b> sa taas.</div>
+  <div class="flex gap-2 max-w-[600px] mx-auto"><input id="msgInput" placeholder="Type message..." class="flex-1 bg-black/40 border border-white/10 rounded-full px-4 py-3 outline-none focus:border-purple-500 text-sm" onkeydown="if(event.key==='Enter') sendMsg()"><button onclick="sendMsg()" class="bg-purple-600 w-11 h-11 rounded-full shrink-0 text-lg">➤</button></div>
+  <div class="flex gap-2 mt-2 justify-center flex-wrap"><button onclick="quick('🔥 Nice!')" class="text-xs bg-white/10 px-3 py-1 rounded-full">🔥 Nice!</button><button onclick="quick('🎸 Sino may gig?')" class="text-xs bg-white/10 px-3 py-1 rounded-full">🎸 Sino may gig?</button><button onclick="quick('🥁 Drum check!')" class="text-xs bg-white/10 px-3 py-1 rounded-full">🥁 Drum check!</button></div>
 </div>
 
 <script>
-let pubnub, myName = localStorage.getItem('musician_name') || '';
+let myName = localStorage.getItem('musician_name') || '';
+let draftMsg = '';
+let seen = new Set();
+const TOPIC = 'musicians-chat-drumwell-v1';
 const colors = ['#7c3aed','#db2777','#059669','#ea580c','#2563eb','#0891b2'];
 function colorFor(n){let h=0;for(let c of n) h+=c.charCodeAt(0); return colors[h%colors.length];}
 function timeNow(){return new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});}
 function escapeHtml(t){return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
-
 function updateHeader(){
-  if(myName){
-    document.getElementById('headerName').innerText = '👤 ' + myName;
-    document.getElementById('headerName').classList.remove('hidden');
-    document.getElementById('loginBtn').classList.add('hidden');
-    document.getElementById('logoutBtn').classList.remove('hidden');
-    document.getElementById('guestNote').classList.add('hidden');
-  } else {
-    document.getElementById('headerName').classList.add('hidden');
-    document.getElementById('loginBtn').classList.remove('hidden');
-    document.getElementById('logoutBtn').classList.add('hidden');
-    document.getElementById('guestNote').classList.remove('hidden');
-  }
+  if(myName){document.getElementById('headerName').innerText='👤 '+myName;document.getElementById('headerName').classList.remove('hidden');document.getElementById('loginBtn').classList.add('hidden');document.getElementById('logoutBtn').classList.remove('hidden');document.getElementById('guestNote').classList.add('hidden');}
+  else{document.getElementById('headerName').classList.add('hidden');document.getElementById('loginBtn').classList.remove('hidden');document.getElementById('logoutBtn').classList.add('hidden');document.getElementById('guestNote').classList.remove('hidden');}
 }
-function openLogin(){ document.getElementById('loginModal').classList.remove('hidden'); document.getElementById('nicknameInput').focus(); }
-function closeLogin(){ document.getElementById('loginModal').classList.add('hidden'); }
-function joinChat(){
-  let n = document.getElementById('nicknameInput').value.trim();
-  if(!n) return alert('Lagay ka muna nickname!');
-  myName = n; localStorage.setItem('musician_name', n);
-  closeLogin(); updateHeader(); initPubNub(true);
-    if(draftMsg){ document.getElementById('msgInput').value = draftMsg; draftMsg = ''; }
-  addMsg({name:'System', text:'Welcome, '+myName+'! 🎶', time: timeNow(), sys:true});
-}
-function logout(){ localStorage.removeItem('musician_name'); location.reload(); }
-
-function initPubNub(isUser){
-  if(pubnub) return;
-  pubnub = new PubNub({ publishKey:'demo', subscribeKey:'demo', userId: (myName||'Guest') + '_' + Math.floor(Math.random()*99999), presenceTimeout: 30 });
-  pubnub.addListener({
-    message: (e)=> addMsg(e.message),
-    presence: (e)=>{ if(e.occupancy) document.getElementById('onlineCount').innerText = e.occupancy; }
-  });
-  pubnub.subscribe({ channels:['musicians-group-chat-v1'], withPresence:true });
-  pubnub.fetchMessages({ channels:['musicians-group-chat-v1'], count:50 }, (s,res)=>{
-    if(res && res.channels['musicians-group-chat-v1']) res.channels['musicians-group-chat-v1'].forEach(m=>addMsg(m.message));
-  });
-}
-
+function openLogin(){document.getElementById('loginModal').classList.remove('hidden');}
+function closeLogin(){document.getElementById('loginModal').classList.add('hidden');}
+function joinChat(){let n=document.getElementById('nicknameInput').value.trim();if(!n) return alert('Lagay ka muna nickname!');myName=n;localStorage.setItem('musician_name',n);closeLogin();updateHeader();if(draftMsg){document.getElementById('msgInput').value=draftMsg;draftMsg='';document.getElementById('msgInput').focus();}addMsg({name:'System',text:'Welcome, '+myName+'! 🎶',time:timeNow(),sys:true,id:'w-'+Date.now()});}
+function logout(){localStorage.removeItem('musician_name');location.reload();}
 function addMsg(m){
-  const box = document.getElementById('messages');
-  const isMe = m.name === myName;
-  const div = document.createElement('div');
-  div.className = 'msg-in flex gap-2 ' + (isMe ? 'flex-row-reverse' : '');
-  div.innerHTML = `<div class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold text-sm" style="background:${m.sys?'#333':colorFor(m.name)}">${m.sys?'🎵':m.name.charAt(0).toUpperCase()}</div>
-  <div class="max-w-[80%]"><p class="text-[11px] text-zinc-400 ${isMe?'text-right':''}">${m.name} • ${m.time||''}</p>
-  <div class="px-3.5 py-2.5 rounded-2xl text-sm leading-snug ${isMe?'bg-purple-600 rounded-tr-md':'bg-[#23232b] rounded-tl-md'}">${escapeHtml(m.text)}</div></div>`;
-  box.appendChild(div); box.scrollTop = box.scrollHeight;
+  if(m.id && seen.has(m.id)) return; if(m.id) seen.add(m.id);
+  const box=document.getElementById('messages'); const isMe=m.name===myName;
+  const div=document.createElement('div'); div.className='msg-in flex gap-2 '+(isMe?'flex-row-reverse':'');
+  div.innerHTML=`<div class="w-8 h-8 rounded-full shrink-0 flex items-center justify-center font-bold text-sm" style="background:${m.sys?'#333':colorFor(m.name)}">${m.sys?'🎵':m.name.charAt(0).toUpperCase()}</div><div class="max-w-[80%]"><p class="text-[11px] text-zinc-400 ${isMe?'text-right':''}">${m.name} • ${m.time||''}</p><div class="px-3.5 py-2.5 rounded-2xl text-sm leading-snug ${isMe?'bg-purple-600 rounded-tr-md':'bg-[#23232b] rounded-tl-md'}">${escapeHtml(m.text)}</div></div>`;
+  box.appendChild(div);
+  requestAnimationFrame(()=>{ box.scrollTop = box.scrollHeight; });
 }
-let draftMsg = '';
-function sendMsg(){
-  if(!myName){ draftMsg = document.getElementById('msgInput').value; openLogin(); return; }
-  let inp = document.getElementById('msgInput');
-  let text = inp.value.trim(); if(!text) return;
-  let msg = { name: myName, text, time: timeNow() };
-  addMsg(msg);
-  inp.value='';
-  setTimeout(()=>{
-    const box = document.getElementById('messages');
-    box.scrollTop = box.scrollHeight;
-  }, 50);
-  pubnub.publish({ channel:'musicians-group-chat-v1', message: msg });
+async function sendMsg(){
+  if(!myName){ draftMsg=document.getElementById('msgInput').value; openLogin(); return; }
+  let inp=document.getElementById('msgInput'); let text=inp.value.trim(); if(!text) return;
+  let msg={name:myName,text,time:timeNow(),id:Date.now()+'-'+Math.random()};
+  addMsg(msg); inp.value='';
+  // angat agad
+  setTimeout(()=>{ const box=document.getElementById('messages'); box.scrollTop=box.scrollHeight; },50);
+  try{ await fetch('https://ntfy.sh/'+TOPIC,{method:'POST',body:JSON.stringify(msg)}); }catch(e){}
   inp.focus();
 }
-function quick(t){ if(!myName){ openLogin(); return; } document.getElementById('msgInput').value=t; sendMsg(); }
-
-// START AGAD - CHAT BOX KAGAD, KAHIT WALANG LOGIN
-updateHeader();
-initPubNub(false);
-if(myName) document.getElementById('nicknameInput').value = myName;
+function quick(t){ if(!myName){draftMsg=t;openLogin();return;} document.getElementById('msgInput').value=t; sendMsg(); }
+function connect(){
+  try{
+    const ws=new WebSocket('wss://ntfy.sh/'+TOPIC+'/ws');
+    ws.onmessage=(ev)=>{ try{ let d=JSON.parse(ev.data); if(d.event==='message'&&d.message) addMsg(JSON.parse(d.message)); }catch(e){} };
+    ws.onclose=()=>setTimeout(connect,2000);
+  }catch(e){ setTimeout(connect,2000); }
+}
+// Keyboard: iangat yung buong page
+if(window.visualViewport){
+  visualViewport.addEventListener('resize', ()=>{
+    document.body.style.height = visualViewport.height + 'px';
+    const box=document.getElementById('messages'); box.scrollTop=box.scrollHeight;
+  });
+}
+updateHeader(); connect();
+if(myName) document.getElementById('nicknameInput').value=myName;
 </script>
 </body>
 </html>
