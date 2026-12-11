@@ -97,6 +97,7 @@ function joinChat(){
   if(!n) return alert('Lagay ka muna nickname!');
   myName = n; localStorage.setItem('musician_name', n);
   closeLogin(); updateHeader(); initPubNub(true);
+    if(draftMsg){ document.getElementById('msgInput').value = draftMsg; draftMsg = ''; }
   addMsg({name:'System', text:'Welcome, '+myName+'! 🎶', time: timeNow(), sys:true});
 }
 function logout(){ localStorage.removeItem('musician_name'); location.reload(); }
@@ -124,8 +125,9 @@ function addMsg(m){
   <div class="px-3.5 py-2.5 rounded-2xl text-sm leading-snug ${isMe?'bg-purple-600 rounded-tr-md':'bg-[#23232b] rounded-tl-md'}">${escapeHtml(m.text)}</div></div>`;
   box.appendChild(div); box.scrollTop = box.scrollHeight;
 }
+let draftMsg = '';
 function sendMsg(){
-  if(!myName){ openLogin(); return; }
+  if(!myName){ draftMsg = document.getElementById('msgInput').value; openLogin(); return; }
   let inp = document.getElementById('msgInput');
   let text = inp.value.trim(); if(!text) return;
   let msg = { name: myName, text, time: timeNow() };
